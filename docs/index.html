@@ -179,10 +179,32 @@ function renderAnalytic(){
 function renderCharacteristics(){
  if(!result)return;const x0=Number($("xmin").value),x1=Number($("xmax").value),t0=Number($("tmin").value),t1=Number($("tmax").value);
  const mode=$("mode").value,coef=$("coefficient").value,ax=$("axt").value,alpha=Number($("alpha").value),beta=Number($("beta").value),d=Number($("d").value);
- if(mode==="a = const"){const a=Number(coef);Plotly.react("charPlot",Array.from({length:11},(_,i)=>{const x=x0+(x1-x0)*i/10;return{x:[t0,t1],y:[x,x+a*(t1-t0)],mode:"lines",name:"x₀="+pyFloat(x)}}),layout("Характеристики dx/dt = a","t","x"));return}
- const lines=[];for(let i=0;i<11;i++){let x=x0+(x1-x0)*i/10;const xs=[],ts=[],steps=180,dt=(t1-t0)/steps;for(let k=0;k<=steps;k++){const t=t0+k*dt;xs.push(x);ts.push(t);let a=0;if(mode==="a = a(x)")a=evalExpr(coef,{x});else if(mode==="a = a(t)")a=evalExpr(coef,{t});else if(ax==="a = x - t")a=x-t;else if(ax==="a = x + t")a=x+t;else if(ax==="a = x * t")a=x*t;else if(ax==="a = x * exp(-t)")a=x*Math.exp(-t);else a=alpha*x+beta*t+(ax.includes("+ d")?d:0);x+=dt*a}lines.push({x:ts,y:xs,mode:"lines",name:"x₀="+pyFloat(x0+(x1-x0)*i/10)})}Plotly.react("charPlot",lines,layout("Численное поле характеристик","t","x"));
+ const velocity=(x,t)=>{
+  if(mode==="a = const")return Number(coef);
+  if(mode==="a = a(x)")return evalExpr(coef,{x});
+  if(mode==="a = a(t)")return evalExpr(coef,{t});
+  if(ax==="a = x - t")return x-t;
+  if(ax==="a = x + t")return x+t;
+  if(ax==="a = x * t")return x*t;
+  if(ax==="a = x * exp(-t)")return x*Math.exp(-t);
+  return alpha*x+beta*t+(ax.includes("+ d")?d:0);
+ };
+ const lines=[],steps=180,dt=(t1-t0)/steps;
+ for(let i=0;i<11;i++){
+  const initial=x0+(x1-x0)*i/10;let x=initial;const xs=[],ts=[];
+  for(let k=0;k<=steps;k++){
+   const t=t0+k*dt;xs.push(x);ts.push(t);
+   if(k===steps)break;
+   try{
+    const k1=velocity(x,t),k2=velocity(x+dt*k1/2,t+dt/2),k3=velocity(x+dt*k2/2,t+dt/2),k4=velocity(x+dt*k3,t+dt);
+    x+=dt*(k1+2*k2+2*k3+k4)/6;
+   }catch(e){setStatus("Не удалось построить характеристики: "+e,true);return}
+  }
+  lines.push({x:ts,y:xs,mode:"lines",name:"x₀="+pyFloat(initial)});
+ }
+ Plotly.react("charPlot",lines,layout("Характеристики dx/dt = a(x,t) · RK4","t","x"));
 }
-function evalExpr(expr,vars){const fn=Function(...Object.keys(vars),"return "+expr.replace(/\^/g,"**"));return fn(...Object.values(vars))}
+function evalExpr(expr,vars){const translated=expr.replace(/\^/g,"**").replace(/\b(exp|sin|cos|tan|sqrt|log|abs)\s*\(/g,(_,name)=>"Math."+name+"(").replace(/\bpi\b/g,"Math.PI");const fn=Function(...Object.keys(vars),"return "+translated);return fn(...Object.values(vars))}
 async function renderConvergence(){
  if(!lastOptions||!result)return;const name=$("convScheme").value;if(!name)return;
  try{
