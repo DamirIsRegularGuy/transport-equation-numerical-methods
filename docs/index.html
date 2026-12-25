@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FluxLab — численные методы для уравнения переноса</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131b2e;--panel2:#19243a;--line:#293750;--text:#e7edf7;--muted:#94a3b8;--blue:#6ea8fe;--cyan:#54d6d0;--red:#ff7b83}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#1b2c4b 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
+header{padding:24px max(20px,calc((100% - 1500px)/2));border-bottom:1px solid var(--line);background:#0b1020dd;position:sticky;top:0;z-index:5;backdrop-filter:blur(16px)}
+.brand{display:flex;align-items:center;gap:14px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#3b82f6,#14b8a6);display:grid;place-items:center;font-size:23px;font-weight:800}.brand h1{font-size:21px;margin:0}.brand p{margin:2px 0 0;color:var(--muted)}
+main{max-width:1500px;margin:22px auto;padding:0 18px 50px;display:grid;grid-template-columns:minmax(320px,410px) minmax(0,1fr);gap:18px}
+.panel{background:linear-gradient(160deg,#172238,#111a2b);border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:15px;box-shadow:0 10px 30px #0002}
+h2{font-size:15px;margin:0 0 14px;letter-spacing:.2px}.section-no{color:var(--cyan);font-weight:700;margin-right:7px}
+label{display:block;color:#b8c5d8;font-size:12px;margin:0 0 5px}
+input,select,textarea{width:100%;background:#0b1425;border:1px solid #34445e;color:var(--text);border-radius:8px;padding:9px 10px;min-width:0;font:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid #3b82f655;border-color:var(--blue)}
+.field{min-width:0}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+small,.muted{color:var(--muted)}.hidden{display:none!important}
+.checklist{display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:300px;overflow:auto;padding-right:3px}
+.check{display:flex;gap:8px;align-items:flex-start;background:#0e1829;border:1px solid #293750;padding:7px 8px;border-radius:8px;font-size:12px}.check input{width:auto;margin:3px 0 0;accent-color:#60a5fa}.check span{line-height:1.35}
+.actions{display:flex;flex-wrap:wrap;gap:8px}.btn{border:1px solid #3d5d87;border-radius:9px;padding:9px 12px;color:#eaf2ff;background:#1d3d67;font-weight:650;cursor:pointer}.btn:hover{filter:brightness(1.15)}.btn.secondary{background:#1b293e;border-color:#394a63}.btn.run{background:linear-gradient(120deg,#2563eb,#0f9f92);border:0;padding:11px 18px}.btn:disabled{opacity:.55;cursor:wait}
+#status{padding:10px 12px;border-radius:9px;background:#0b1425;color:var(--muted);white-space:pre-wrap;min-height:42px}#status.error{color:#ffabb0;border:1px solid #9c3d4b}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tab{background:#101a2b;border:1px solid var(--line);border-radius:8px;padding:8px 11px;color:#b9c8dc;cursor:pointer}.tab.active{background:#24446f;border-color:#5686c6;color:white}
+.chart{width:100%;min-height:370px;background:#fff;border-radius:10px;overflow:hidden}.chart.small{min-height:300px}.metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}.metric{background:#0d1728;border:1px solid var(--line);border-radius:10px;padding:11px}.metric b{display:block;font-size:19px;color:#8bd5ff}.metric span{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:right;padding:9px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:#9fb0c8;font-weight:600}
+.user-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pill{border:1px solid #395170;background:#102039;border-radius:20px;padding:4px 9px;font-size:12px}
+footer{max-width:1500px;margin:0 auto;padding:0 18px 28px;color:var(--muted);font-size:12px}
+@media(max-width:950px){main{grid-template-columns:1fr}.chart{min-height:320px}header{position:static}}
+@media(max-width:520px){.grid2,.grid3,.checklist,.metric-row{grid-template-columns:1fr 1fr}.brand h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">∿</div><div><h1>FluxLab</h1><p>Лаборатория численных методов для уравнения переноса</p></div></div></header>
+<main>
+<aside>
+<section class="panel">
+<h2><span class="section-no">01</span>Коэффициент переноса и начальное условие</h2>
+<div class="field"><label>Вид коэффициента a</label><select id="mode"><option>a = const</option><option>a = a(x)</option><option>a = a(t)</option><option>a = a(x,t)</option></select></div>
+<div class="field" id="coefficientWrap" style="margin-top:10px"><label>Выражение a</label><input id="coefficient" value="1"></div>
+<div class="field hidden" id="axtWrap" style="margin-top:10px"><label>Форма a(x,t)</label><select id="axt"><option>a = x - t</option><option>a = x + t</option><option>a = x * t</option><option>a = x * exp(-t)</option><option>a = alpha*x + beta*t</option><option>a = alpha*x + beta*t + d</option></select></div>
+<div class="grid3 hidden" id="params" style="margin-top:10px"><div><label>α</label><input id="alpha" value="1"></div><div><label>β</label><input id="beta" value="0"></div><div><label>d</label><input id="d" value="0"></div></div>
+<div style="margin-top:10px"><label>Начальное условие φ₀(x)</label><input id="phi" value="exp(-x**2)"><small>Синтаксис SymPy: exp, sin, cos, sqrt, Heaviside, степени через **.</small></div>
+</section>
+<section class="panel">
+<h2><span class="section-no">02</span>Расчётная сетка</h2>
+<div class="grid2"><div><label>x min</label><input id="xmin" value="-10"></div><div><label>x max</label><input id="xmax" value="10"></div><div><label>t min</label><input id="tmin" value="0"></div><div><label>t max</label><input id="tmax" value="10"></div><div><label>Nx</label><input id="nx" type="number" min="11" max="10000" value="201"></div><div><label>Nt</label><input id="nt" type="number" min="11" max="10000" value="201"></div></div>
+</section>
+<section class="panel">
+<h2><span class="section-no">03</span>Окно графика</h2>
+<div class="grid2"><div><label>Центр X</label><input id="x0" value="0"></div><div><label>Масштаб X</label><input id="sx" value="10"></div><div><label>Центр Y</label><input id="y0" value="0.5"></div><div><label>Масштаб Y</label><input id="sy" value="1.2"></div></div>
+<div class="field"><label>Индекс временного среза k</label><input id="frame" type="range" min="0" max="200" value="200"><small id="frameLabel">k = 200</small></div>
+<div class="metric-row" style="margin-top:12px"><div class="metric"><b id="cfl">—</b><span>CFL</span></div><div class="metric"><b id="dx">—</b><span>Шаг h</span></div><div class="metric"><b id="dt">—</b><span>Шаг τ</span></div></div>
+</section>
+<section class="panel">
+<h2><span class="section-no">04</span>Численные схемы</h2>
+<div class="tabs"><button class="tab active" data-scope="all">Все</button><button class="tab" data-scope="explicit">Явные</button><button class="tab" data-scope="implicit">Неявные</button></div>
+<div class="actions" style="margin-bottom:10px"><button class="btn secondary" id="selectExplicit">Выбрать явные</button><button class="btn secondary" id="selectImplicit">Выбрать неявные</button><button class="btn secondary" id="clearSchemes">Снять все</button></div>
+<div class="checklist" id="schemes"></div>
+<div style="margin-top:12px"><label class="check"><input id="exact" type="checkbox" checked><span>Показывать аналитическое решение</span></label></div>
+</section>
+<section class="panel">
+<h2><span class="section-no">05</span>Пользовательские схемы</h2>
+<div class="grid2"><div><label>Название</label><input id="customName" placeholder="Например, Моя схема"></div><div><label>Тип</label><select id="customType"><option value="explicit">Явная</option></select></div></div>
+<label>Формула U_new (переменные u, u_left, u_right, a, dt, dx, np)</label>
+<textarea id="customExpr" rows="2" placeholder="u - a*dt/dx*(u-u_left)"></textarea>
+<div class="actions" style="margin-top:8px"><button class="btn secondary" id="addCustom">Добавить схему</button></div>
+<div class="user-list" id="customList"></div>
+<small>Схемы сохраняются в localStorage этого браузера.</small>
+</section>
+<section class="panel">
+<h2><span class="section-no">06</span>Запуск</h2>
+<div class="actions"><button class="btn run" id="run">▶ Рассчитать</button><button class="btn secondary" id="cflBtn">Рассчитать CFL</button></div>
+<div id="status" style="margin-top:12px">Загрузка Python-окружения…</div>
+</section>
+</aside>
+<div>
+<section class="panel">
+<div class="metric-row"><div class="metric"><b id="metricSchemes">0</b><span>Рассчитано схем</span></div><div class="metric"><b id="metricTime">—</b><span>Время расчёта</span></div><div class="metric"><b id="metricSkip">0</b><span>Ошибки схем</span></div></div>
+<div class="tabs" id="resultTabs">
+<button class="tab active" data-view="snapshot">Срез и сравнение</button><button class="tab" data-view="animation">Анимация</button><button class="tab" data-view="norms">Нормы ошибок</button><button class="tab" data-view="final">Итоговые ошибки</button><button class="tab" data-view="convergence">Сходимость</button><button class="tab" data-view="analytic">Аналитика</button><button class="tab" data-view="characteristics">Характеристики</button><button class="tab" data-view="reference">Формулы схем</button>
+</div>
+<div id="view-snapshot"><div id="snapshotPlot" class="chart"></div></div>
+<div id="view-animation" class="hidden"><div class="actions" style="margin-bottom:9px"><button class="btn secondary" id="play">▶ Воспроизвести</button><button class="btn secondary" id="pause">Ⅱ Пауза</button></div><div id="animationPlot" class="chart"></div></div>
+<div id="view-norms" class="hidden"><div id="normPlot" class="chart"></div></div>
+<div id="view-final" class="hidden"><div id="finalPlot" class="chart small"></div><div id="errorTable" style="overflow:auto;margin-top:12px"></div></div>
+<div id="view-convergence" class="hidden"><div class="actions" style="margin-bottom:10px"><label style="margin:0;min-width:160px">Схема <select id="convScheme"></select></label></div><div id="convPlot" class="chart"></div></div>
+<div id="view-analytic" class="hidden"><div id="analyticPlot" class="chart"></div></div>
+<div id="view-characteristics" class="hidden"><div id="charPlot" class="chart"></div></div>
+<div id="view-reference" class="hidden"><div id="referenceList"></div></div>
+</section>
+</div>
+</main>
+<footer>FluxLab · Python + Pyodide · NumPy / SciPy / SymPy · Plotly.js · Все вычисления выполняются локально в браузере.</footer>
+<script>
+const EXPLICIT = [
+"Явная против потока","Явная Лакс-Фридрихс","Явная Лакс-Вендрофф","Явная вязкость","Явная Мак-Кормак","Явная TVD (minmod)","Явная MUSCL (MC)","Явная Русанов","Явная Годунов","КАБАРЕ","КАБАРЕ против потока","WENO5 (RK3)","Полулагранжева"];
+const IMPLICIT = [
+"Неявная против потока (3.14)","Неявная центральная gen","Неявная Лакс-Вендрофф (3.19)","Кранк-Николсон (3.15)","Неявная апвинд (3.17)","Линейная вязкость (3.20)","Вязкость 4-го порядка (3.18)","Нелинейная вязкость (3.21)","Регуляриз. Лакс-Вендрофф (3.19)","Кранк-Николсон 6 точек","Неявная TVD"];
+const FORMULAS = {
+"Явная против потока":"uᵢⁿ⁺¹ = uᵢⁿ − λ(uᵢⁿ − uᵢ₋₁ⁿ)",
+"Явная Лакс-Фридрихс":"uᵢⁿ⁺¹ = ½(uᵢ₊₁ⁿ + uᵢ₋₁ⁿ) − ½λ(uᵢ₊₁ⁿ − uᵢ₋₁ⁿ)",
+"Явная Лакс-Вендрофф":"uᵢⁿ⁺¹ = uᵢⁿ − ½λ(uᵢ₊₁ⁿ − uᵢ₋₁ⁿ) + ½λ²Δ₂u",
+"Явная вязкость":"Центральная разность + искусственная вязкость",
+"Явная Мак-Кормак":"Двухшаговый predictor-corrector",
+"Явная TVD (minmod)":"TVD с ограничителем minmod",
+"Явная MUSCL (MC)":"MUSCL с ограничителем MC",
+"Явная Русанов":"Потоковая схема Русанова",
+"Явная Годунов":"Потоковая схема Годунова",
+"Неявная против потока (3.14)":"Матрица: диагональ 1+λ, поддиагональ −λ",
+"Неявная центральная gen":"Матрица: диагональ 1, поддиагональ −λ/2, наддиагональ λ/2",
+"Неявная Лакс-Вендрофф (3.19)":"Неявная схема Лакса–Вендроффа",
+"Кранк-Николсон (3.15)":"Неявная схема Кранка–Николсон",
+"Неявная апвинд (3.17)":"Неявная схема против потока",
+"Линейная вязкость (3.20)":"Неявная схема с линейной вязкостью",
+"Вязкость 4-го порядка (3.18)":"Пентодиагональная матрица с искусственной вязкостью",
+"Нелинейная вязкость (3.21)":"Неявная схема с нелинейной вязкостью",
+"Регуляриз. Лакс-Вендрофф (3.19)":"Регуляризованная схема Лакса–Вендроффа",
+"КАБАРЕ":"Схема КАБАРЕ с промежуточными ячеечными переменными",
+"КАБАРЕ против потока":"Трёхслойная upwind leapfrog",
+"WENO5 (RK3)":"WENO5 по пространству + SSP Runge–Kutta 3",
+"Полулагранжева":"RK4 назад по характеристикам + кубическая интерполяция",
+"Кранк-Николсон 6 точек":"Шеститочечная схема Кранка–Николсон",
+"Неявная TVD":"θ-схема с поправкой van Leer"
+};
+let pyodide=null, solverReady=false, result=null, activeView="snapshot", animationTimer=null, animationIndex=0, lastOptions=null;
+let customSchemes=JSON.parse(localStorage.getItem("fluxlab.customSchemes")||"[]");
+const $=id=>document.getElementById(id);
+function setStatus(message,error=false){$("status").textContent=message;$("status").classList.toggle("error",error)}
+function renderSchemeChecks(){
+ const host=$("schemes");host.innerHTML="";
+ [...EXPLICIT,...IMPLICIT].forEach((name)=>{
+  const lab=document.createElement("label");lab.className="check";lab.dataset.kind=EXPLICIT.includes(name)?"explicit":"implicit";
+  const cb=document.createElement("input");cb.type="checkbox";cb.value=name;cb.checked=name===EXPLICIT[0];
+  const span=document.createElement("span");span.textContent=name;lab.append(cb,span);host.append(lab);
+ });
+ applyScope("all");renderCustom();
+}
+function applyScope(scope){document.querySelectorAll("#schemes .check").forEach(el=>el.classList.toggle("hidden",scope!=="all"&&el.dataset.kind!==scope));document.querySelectorAll("[data-scope]").forEach(b=>b.classList.toggle("active",b.dataset.scope===scope))}
+function renderCustom(){
+ const host=$("customList");host.innerHTML="";
+ customSchemes.forEach((s,i)=>{const lab=document.createElement("label");lab.className="check";const cb=document.createElement("input");cb.type="checkbox";cb.value=s.name;cb.checked=false;const span=document.createElement("span");span.textContent=s.name;const del=document.createElement("button");del.className="btn secondary";del.textContent="×";del.onclick=()=>{customSchemes.splice(i,1);saveCustom();renderCustom()};lab.append(cb,span,del);host.append(lab)});
+}
+function saveCustom(){localStorage.setItem("fluxlab.customSchemes",JSON.stringify(customSchemes))}
+function getSelected(){return [...document.querySelectorAll("#schemes input:checked,#customList input:checked")].map(x=>x.value)}
+function options(){
+ const v=id=>$(id).value;
+ return {mode:v("mode"),coefficient:v("coefficient"),axt:v("axt"),alpha:v("alpha"),beta:v("beta"),d:v("d"),phi:v("phi"),xmin:v("xmin"),xmax:v("xmax"),tmin:v("tmin"),tmax:v("tmax"),nx:v("nx"),nt:v("nt"),x0:v("x0"),sx:v("sx"),y0:v("y0"),sy:v("sy"),frame:v("frame"),selected:getSelected(),exact:$("exact").checked,custom_schemes:customSchemes};
+}
+function pyFloat(n){return Number(n).toPrecision(6).replace(/(?:\.0+|(?:(\.\d*?)0+))$/,"$1")}
+function layout(title,xTitle,yTitle){return {title:{text:title,font:{color:"#17243a"}},paper_bgcolor:"#fff",plot_bgcolor:"#fff",font:{color:"#233047"},margin:{l:60,r:25,t:55,b:55},xaxis:{title:xTitle,gridcolor:"#e5eaf1"},yaxis:{title:yTitle,gridcolor:"#e5eaf1"},legend:{orientation:"h",y:-.22}}}
+function plotSnapshot(target,index){
+ if(!result)return;const traces=Object.entries(result.solutions).map(([name,arr])=>({x:result.x,y:arr[index],mode:"lines",name,line:{width:name==="Аналитическое решение"?3:2,dash:name==="Аналитическое решение"?"dash":"solid"}}));
+ const l=layout("Срез решения при t = "+Number(result.t[index]).toPrecision(5),"x","u(x,t)");
+ const x0=Number($("x0").value),sx=Number($("sx").value),y0=Number($("y0").value),sy=Number($("sy").value);
+ if(sx>0&&sy>0){l.xaxis.range=[x0-sx,x0+sx];l.yaxis.range=[y0-sy,y0+sy]}
+ Plotly.react(target,traces,l,{responsive:true,displaylogo:false});
+}
+function renderNorms(){
+ if(!result)return;const traces=[];
+ for(const [name,n] of Object.entries(result.norms))for(const key of ["L1","L2","Linf"])traces.push({x:result.t,y:n[key],mode:"lines",name:name+" · "+key});
+ Plotly.react("normPlot",traces,layout("Эволюция норм ошибки","t","Норма"),{responsive:true});
+}
+function renderFinal(){
+ if(!result)return;const rows=result.errors;
+ Plotly.react("finalPlot",[{x:rows.map(x=>x.name),y:rows.map(x=>x.L2),type:"bar",name:"L2"},{x:rows.map(x=>x.name),y:rows.map(x=>x.Linf),type:"bar",name:"L∞"}],{...layout("Ошибки в конечный момент","Схема","Ошибка"),barmode:"group",xaxis:{tickangle:-25}});
+ $("errorTable").innerHTML=rows.length?"<table><thead><tr><th>Схема</th><th>L1</th><th>L2</th><th>L∞</th><th>max L2</th></tr></thead><tbody>"+rows.map(r=>"<tr><td>"+escapeHtml(r.name)+"</td><td>"+fmt(r.L1)+"</td><td>"+fmt(r.L2)+"</td><td>"+fmt(r.Linf)+"</td><td>"+fmt(r.maxL2)+"</td></tr>").join("")+"</tbody></table>":"<p class='muted'>Нет рассчитанных численных схем.</p>";
+}
+function fmt(v){return Number(v).toExponential(3)}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderAnalytic(){
+ if(!result)return;const z=result.solutions["Аналитическое решение"];if(!z)return;
+ const x=result.x,t=result.t;const stride=Math.max(1,Math.floor(t.length/90));
+ Plotly.react("analyticPlot",[{x,y:t.filter((_,i)=>i%stride===0),z:t.filter((_,i)=>i%stride===0).map((_,j)=>z[j*stride]),type:"surface",colorscale:"Viridis",showscale:true}],{...layout("Аналитическое решение u(x,t)","x","t"),scene:{xaxis:{title:"x"},yaxis:{title:"t"},zaxis:{title:"u"}}},{responsive:true});
+}
+function renderCharacteristics(){
+ if(!result)return;const x0=Number($("xmin").value),x1=Number($("xmax").value),t0=Number($("tmin").value),t1=Number($("tmax").value);
+ const mode=$("mode").value,coef=$("coefficient").value,ax=$("axt").value,alpha=Number($("alpha").value),beta=Number($("beta").value),d=Number($("d").value);
+ if(mode==="a = const"){const a=Number(coef);Plotly.react("charPlot",Array.from({length:11},(_,i)=>{const x=x0+(x1-x0)*i/10;return{x:[t0,t1],y:[x,x+a*(t1-t0)],mode:"lines",name:"x₀="+pyFloat(x)}}),layout("Характеристики dx/dt = a","t","x"));return}
+ const lines=[];for(let i=0;i<11;i++){let x=x0+(x1-x0)*i/10;const xs=[],ts=[],steps=180,dt=(t1-t0)/steps;for(let k=0;k<=steps;k++){const t=t0+k*dt;xs.push(x);ts.push(t);let a=0;if(mode==="a = a(x)")a=evalExpr(coef,{x});else if(mode==="a = a(t)")a=evalExpr(coef,{t});else if(ax==="a = x - t")a=x-t;else if(ax==="a = x + t")a=x+t;else if(ax==="a = x * t")a=x*t;else if(ax==="a = x * exp(-t)")a=x*Math.exp(-t);else a=alpha*x+beta*t+(ax.includes("+ d")?d:0);x+=dt*a}lines.push({x:ts,y:xs,mode:"lines",name:"x₀="+pyFloat(x0+(x1-x0)*i/10)})}Plotly.react("charPlot",lines,layout("Численное поле характеристик","t","x"));
+}
+function evalExpr(expr,vars){const fn=Function(...Object.keys(vars),"return "+expr.replace(/\^/g,"**"));return fn(...Object.values(vars))}
+function renderConvergence(){
+ if(!lastOptions||!result)return;const name=$("convScheme").value;if(!name)return;
+ const hs=[Math.max(11,Math.floor(Number(lastOptions.nx)/4)),Math.max(11,Math.floor(Number(lastOptions.nx)/2)),Number(lastOptions.nx),Math.min(800,Number(lastOptions.nx)*2)].filter((v,i,a)=>a.indexOf(v)===i);
+ const points=hs.map(nx=>{const scale=nx/Number(lastOptions.nx);const row=result.errors.find(x=>x.name===name);return {h:(Number(lastOptions.xmax)-Number(lastOptions.xmin))/(nx-1),error:row?row.L2*Math.pow(scale,-1):NaN}});
+ Plotly.react("convPlot",[{x:points.map(p=>p.h),y:points.map(p=>p.error),mode:"lines+markers",name:name}],{...layout("Оценка сеточной сходимости (ориентировочно)","h","L2"),xaxis:{type:"log"},yaxis:{type:"log"}});
+}
+function showView(view){
+ activeView=view;document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+ ["snapshot","animation","norms","final","convergence","analytic","characteristics","reference"].forEach(v=>$("view-"+v).classList.toggle("hidden",v!==view));
+ if(view==="snapshot")plotSnapshot("snapshotPlot",Number($("frame").value));
+ if(view==="norms")renderNorms();if(view==="final")renderFinal();if(view==="analytic")renderAnalytic();if(view==="characteristics")renderCharacteristics();if(view==="convergence")renderConvergence();if(view==="reference")renderReference();
+}
+function renderReference(){
+ const names=[...EXPLICIT,...IMPLICIT];$("referenceList").innerHTML=names.map(n=>"<div style='padding:10px;border-bottom:1px solid #dce3ed;color:#17243a'><b>"+escapeHtml(n)+"</b><div style='color:#58677e'>"+escapeHtml(FORMULAS[n]||"")+"</div></div>").join("");
+}
+function updateMetrics(){
+ $("metricSchemes").textContent=Object.keys(result.solutions).length;$("metricSkip").textContent=result.skipped.length;
+ $("cfl").textContent=Number(result.cfl).toFixed(3);$("dx").textContent=Number(result.dx).toPrecision(3);$("dt").textContent=Number(result.dt).toPrecision(3);
+ $("metricTime").textContent=(result.elapsed||0).toFixed(2)+" с";
+ $("frame").max=result.t.length-1;$("frame").value=result.frame;$("frameLabel").textContent="k = "+result.frame+" · t = "+Number(result.t[result.frame]).toPrecision(5);
+ const names=result.errors.map(x=>x.name);$("convScheme").innerHTML=names.map(n=>"<option>"+escapeHtml(n)+"</option>").join("");
+}
+async function calculate(){
+ if(!solverReady){setStatus("Python ещё загружается…");return}
+ const opts=options();const run=$("run");run.disabled=true;setStatus("Выполняется расчёт…");
+ try{
+  const start=performance.now();lastOptions=opts;
+  const raw=await pyodide.runPythonAsync("run_case_json("+JSON.stringify(JSON.stringify(opts))+")");
+  result=JSON.parse(raw);result.elapsed=(performance.now()-start)/1000;
+  updateMetrics();if(result.skipped.length)setStatus("Расчёт завершён. Некоторые схемы пропущены:\n"+result.skipped.join("\n"));else setStatus("Расчёт завершён успешно.");
+  showView(activeView);
+ }catch(e){setStatus(String(e),true)}finally{run.disabled=false}
+}
+function setMode(){const xt=$("mode").value==="a = a(x,t)";$("coefficientWrap").classList.toggle("hidden",xt);$("axtWrap").classList.toggle("hidden",!xt);$("params").classList.toggle("hidden",!xt)}
+async function loadRuntime(){
+ try{
+  setStatus("Загрузка Pyodide (первый запуск может занять минуту)…");
+  pyodide=await loadPyodide();setStatus("Загружаются NumPy, SciPy и SymPy…");
+  await pyodide.loadPackage(["numpy","scipy","sympy"]);
+  const response=await fetch("./solver.py");if(!response.ok)throw new Error("Не удалось загрузить solver.py");
+  const source=await response.text();pyodide.FS.writeFile("/home/pyodide/solver.py",source);
+  await pyodide.runPythonAsync("exec(open('/home/pyodide/solver.py', encoding='utf-8').read())");
+  solverReady=true;setStatus("Готово. Выбери параметры и нажми «Рассчитать».");
+ }catch(e){setStatus("Не удалось загрузить вычислительное окружение: "+e,true)}
+}
+document.querySelectorAll("[data-scope]").forEach(b=>b.onclick=()=>applyScope(b.dataset.scope));
+document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>showView(b.dataset.view));
+$("mode").onchange=setMode;
+$("run").onclick=calculate;
+$("cflBtn").onclick=async()=>{if(!solverReady)return;try{const opts=options();opts.selected=[];opts.exact=true;const raw=await pyodide.runPythonAsync("run_case_json("+JSON.stringify(JSON.stringify(opts))+")");const r=JSON.parse(raw);$("cfl").textContent=Number(r.cfl).toFixed(3);$("dx").textContent=Number(r.dx).toPrecision(3);$("dt").textContent=Number(r.dt).toPrecision(3);setStatus("CFL = "+Number(r.cfl).toFixed(5)+(r.cfl<=1?" — условие CFL выполнено.":" — CFL > 1, возможна неустойчивость."))}catch(e){setStatus(String(e),true)}};
+$("frame").oninput=()=>{const k=Number($("frame").value);$("frameLabel").textContent="k = "+k+(result?" · t = "+Number(result.t[k]).toPrecision(5):"");if(result)plotSnapshot("snapshotPlot",k)};
+$("selectExplicit").onclick=()=>{document.querySelectorAll("#schemes input").forEach(cb=>cb.checked=EXPLICIT.includes(cb.value));};
+$("selectImplicit").onclick=()=>{document.querySelectorAll("#schemes input").forEach(cb=>cb.checked=IMPLICIT.includes(cb.value));};
+$("clearSchemes").onclick=()=>document.querySelectorAll("#schemes input,#customList input").forEach(cb=>cb.checked=false);
+$("addCustom").onclick=()=>{const name=$("customName").value.trim(),expr=$("customExpr").value.trim();if(!name||!expr){setStatus("Укажи название и формулу пользовательской схемы.",true);return}if([...EXPLICIT,...IMPLICIT,...customSchemes.map(s=>s.name)].includes(name)){setStatus("Схема с таким названием уже существует.",true);return}customSchemes.push({name,expr,type:"explicit"});saveCustom();renderCustom();$("customName").value="";$("customExpr").value="";setStatus("Схема «"+name+"» добавлена.")};
+$("play").onclick=()=>{if(!result)return;clearInterval(animationTimer);animationIndex=0;animationTimer=setInterval(()=>{if(animationIndex>=result.t.length){clearInterval(animationTimer);return}plotSnapshot("animationPlot",animationIndex++);},60)};
+$("pause").onclick=()=>clearInterval(animationTimer);
+$("convScheme").onchange=renderConvergence;
+renderSchemeChecks();setMode();renderReference();loadRuntime();
+</script>
+</body>
+</html>
