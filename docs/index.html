@@ -183,11 +183,16 @@ function renderCharacteristics(){
  const lines=[];for(let i=0;i<11;i++){let x=x0+(x1-x0)*i/10;const xs=[],ts=[],steps=180,dt=(t1-t0)/steps;for(let k=0;k<=steps;k++){const t=t0+k*dt;xs.push(x);ts.push(t);let a=0;if(mode==="a = a(x)")a=evalExpr(coef,{x});else if(mode==="a = a(t)")a=evalExpr(coef,{t});else if(ax==="a = x - t")a=x-t;else if(ax==="a = x + t")a=x+t;else if(ax==="a = x * t")a=x*t;else if(ax==="a = x * exp(-t)")a=x*Math.exp(-t);else a=alpha*x+beta*t+(ax.includes("+ d")?d:0);x+=dt*a}lines.push({x:ts,y:xs,mode:"lines",name:"x₀="+pyFloat(x0+(x1-x0)*i/10)})}Plotly.react("charPlot",lines,layout("Численное поле характеристик","t","x"));
 }
 function evalExpr(expr,vars){const fn=Function(...Object.keys(vars),"return "+expr.replace(/\^/g,"**"));return fn(...Object.values(vars))}
-function renderConvergence(){
+async function renderConvergence(){
  if(!lastOptions||!result)return;const name=$("convScheme").value;if(!name)return;
- const hs=[Math.max(11,Math.floor(Number(lastOptions.nx)/4)),Math.max(11,Math.floor(Number(lastOptions.nx)/2)),Number(lastOptions.nx),Math.min(800,Number(lastOptions.nx)*2)].filter((v,i,a)=>a.indexOf(v)===i);
- const points=hs.map(nx=>{const scale=nx/Number(lastOptions.nx);const row=result.errors.find(x=>x.name===name);return {h:(Number(lastOptions.xmax)-Number(lastOptions.xmin))/(nx-1),error:row?row.L2*Math.pow(scale,-1):NaN}});
- Plotly.react("convPlot",[{x:points.map(p=>p.h),y:points.map(p=>p.error),mode:"lines+markers",name:name}],{...layout("Оценка сеточной сходимости (ориентировочно)","h","L2"),xaxis:{type:"log"},yaxis:{type:"log"}});
+ try{
+  setStatus("Расчёт сходимости: повторные запуски на нескольких сетках…");
+  const opts={...lastOptions,selected:[name],exact:false};
+  const raw=await pyodide.runPythonAsync("run_convergence_json("+JSON.stringify(JSON.stringify(opts))+","+JSON.stringify(name)+")");
+  const data=JSON.parse(raw),points=data.points;
+  Plotly.react("convPlot",[{x:points.map(p=>p.h),y:points.map(p=>p.L2),mode:"lines+markers",name:name}],{...layout("Анализ сходимости: "+name,"h","L2"),xaxis:{type:"log"},yaxis:{type:"log"}});
+  setStatus("Анализ сходимости завершён: "+points.length+" сеток.");
+ }catch(e){setStatus("Ошибка анализа сходимости: "+e,true)}
 }
 function showView(view){
  activeView=view;document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
