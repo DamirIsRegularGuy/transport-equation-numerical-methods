@@ -860,3 +860,23 @@ def run_case_json(raw_options):
         "norms": norm_data, "errors": rows, "skipped": skipped,
         "cfl": cfl, "dx": dx, "dt": dt, "max_speed": max_speed,
     }, ensure_ascii=False, allow_nan=False)
+
+
+def run_convergence_json(raw_options, scheme_name):
+    opts = json.loads(raw_options)
+    base_nx = int(opts["nx"])
+    sizes = sorted(set(max(11, n) for n in
+        (base_nx // 4, base_nx // 2, base_nx, base_nx * 2)))
+    points = []
+    for nx in sizes:
+        case = dict(opts)
+        case["nx"] = nx
+        case["selected"] = [scheme_name]
+        case["exact"] = False
+        data = json.loads(run_case_json(json.dumps(case, ensure_ascii=False)))
+        row = next((item for item in data["errors"] if item["name"] == scheme_name), None)
+        if row is not None:
+            points.append({"nx": nx, "h": data["dx"], "L2": row["L2"]})
+    if len(points) < 2:
+        raise ValueError("Недостаточно успешных расчётов для анализа сходимости.")
+    return json.dumps({"scheme": scheme_name, "points": points}, ensure_ascii=False)
